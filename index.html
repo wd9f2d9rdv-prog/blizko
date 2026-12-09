@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- blizko build 2026-12-08 20:21 -->
+<!-- blizko build 2026-12-09 18:14 -->
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
@@ -83,6 +83,8 @@ html,body{width:100%;height:100%;overflow:hidden;font-family:-apple-system,Blink
 .d-veil{opacity:.35;letter-spacing:2px;user-select:none;-webkit-user-select:none}
 .d-lock{text-align:center;opacity:.6;padding:30px 0;font-size:15px}
 .d-note{font-size:12px;opacity:.55;margin-top:14px;line-height:1.5}
+.d-arch{opacity:.55}
+.d-arch-head{margin-top:18px;font-size:12px;opacity:.6;text-align:center;letter-spacing:1px}
 .speaker.hidden{display:none}
 .speaker.thoughts{color:#cbb6dc}
 .speaker.thoughts::before{background:#cbb6dc;opacity:.7}
@@ -840,7 +842,7 @@ if(sceneKey==='day3_evening_table'){const f=state.flags;if(!f.day3GiftGiven&&(f.
 }
 const scene=scenes[sceneKey];if(!scene)return;
 if(!noAct)dayCheckpoint(requested);
-const seenBefore=seenScenes.has(sceneKey);seenScenes.add(sceneKey);seenSave();state.sceneSeenBefore=seenBefore;
+const seenBefore=seenScenes.has(sceneKey);state.sceneSeenBefore=seenBefore;
 diaryOnScene(sceneKey);if(sceneKey==='day3_cold_ending')setLock();if(state.typeTimer){clearInterval(state.typeTimer);state.typeTimer=null}state.typing=false;state.currentOnDone=null;state.currentFullText='';state.afterClick=null;state.waitingForClick=false;state.scene=sceneKey;state.step=0;document.getElementById('choices').textContent='';document.getElementById('continueHint').style.display='none';updateBadge();if(scene.bg)setBackground(scene.bg);if(noAct){state.step=Math.max(0,Math.min(opt.step|0,scene.steps.length-1));renderStepInstant(scene,state.step);finishScene(scene);return}updateSkipBtn();playStep()}
 function condOk(o){const f=state.flags;if(o.if&&!f[o.if])return false;if(o.ifNot&&f[o.ifNot])return false;return true}
 function nextVisibleStep(scene,from){for(let i=from;i<scene.steps.length;i++){if(condOk(scene.steps[i]))return i}return -1}
@@ -945,18 +947,39 @@ if(state.flags.pushedTooHard){endingText='Ты стоишь один во дво
 // ==================== ДНЕВНИК НИКИ ====================
 // Данные: DIARY (кусок 70). Кнопка в верхней панели, игра на паузе, точка при новой странице.
 // Хранится между прохождениями только счётчик «открыто N из M» (localStorage).
-const DIARY_KEY='blizko_diary';
+const DIARY_KEY='blizko_diary';const DIARY_PAGES_KEY='blizko_diary_pages_v1';
 let diaryOpen=false;let diaryCurrent=null;const diaryUnlocked={};const diaryFresh={};
 function diaryData(){return typeof DIARY!=='undefined'?DIARY:[]}
-function diaryLoad(){try{const a=JSON.parse(localStorage.getItem(DIARY_KEY)||'[]');return new Set(Array.isArray(a)?a:[])}catch(e){return new Set()}}
+// В localStorage храним не только «какие записи видел», но и их текст: после возврата
+// в день страницы пересобираются по новым флагам, и без снимка прочитанное пропадало.
+// Старый формат (массив ключей) читается и дозаполняется текстами из DIARY.
+function diaryLoad(){const m=new Map();try{const raw=JSON.parse(localStorage.getItem(DIARY_KEY)||'{}');
+if(Array.isArray(raw)){raw.forEach(k=>{if(typeof k==='string')m.set(k,'')})}
+else if(raw&&typeof raw==='object'){Object.keys(raw).forEach(k=>{if(typeof raw[k]==='string')m.set(k,raw[k])})}
+}catch(e){}
+diaryData().forEach(pg=>pg.parts.forEach((p,i)=>{const k=pg.id+':'+i;if(m.has(k)&&!m.get(k))m.set(k,p.s)}));
+return m}
 const diarySeen=diaryLoad();
-function diarySave(){try{localStorage.setItem(DIARY_KEY,JSON.stringify([...diarySeen]))}catch(e){}}
+function diarySave(){const o={};diarySeen.forEach((v,k)=>{o[k]=v||''});try{localStorage.setItem(DIARY_KEY,JSON.stringify(o))}catch(e){}}
+function diaryUnlockedLoad(){try{const a=JSON.parse(localStorage.getItem(DIARY_PAGES_KEY)||'[]');if(Array.isArray(a))a.forEach(id=>{if(typeof id==='string')diaryUnlocked[id]=true})}catch(e){}}
+function diaryUnlockedSave(){try{localStorage.setItem(DIARY_PAGES_KEY,JSON.stringify(Object.keys(diaryUnlocked)))}catch(e){}}
+diaryUnlockedLoad();
 function diaryParts(pg){const out=[];pg.parts.forEach((p,i)=>{if(condOk(p))out.push({p:p,i:i,veiled:!!(p.lvl&&state.level<p.lvl)})});return out}
 function diaryUpdateCount(){let total=0,got=0,now=0;diaryData().forEach(pg=>{pg.parts.forEach((p,i)=>{total++;if(diarySeen.has(pg.id+':'+i))got++;if(condOk(p)&&!(p.lvl&&state.level<p.lvl))now++})});const el=document.getElementById('diaryCount');if(el)el.textContent='Собрано '+got+' из '+total+(now>got?' · в этой ветке '+now:'')}
 function diaryUpdateDot(){const any=Object.keys(diaryFresh).length>0;document.getElementById('diaryBtn').classList.toggle('new',any)}
-function markPageSeen(pg){let changed=false;pg.parts.forEach((p,i)=>{if(!condOk(p))return;if(p.lvl&&state.level<p.lvl)return;const k=pg.id+':'+i;if(!diarySeen.has(k)){diarySeen.add(k);changed=true}});if(changed)diarySave()}
-function diaryOnScene(key){diaryData().forEach(pg=>{if(!diaryUnlocked[pg.id]&&pg.at.indexOf(key)>=0){diaryUnlocked[pg.id]=true;diaryFresh[pg.id]=true;markPageSeen(pg)}});diaryUpdateCount();diaryUpdateDot()}
-function diaryShow(id){const pg=diaryData().find(x=>x.id===id);if(!pg)return;diaryCurrent=id;const page=document.getElementById('diaryPage');page.textContent='';page.scrollTop=0;if(!diaryUnlocked[id]){const d=document.createElement('div');d.className='d-lock';d.textContent='🔒 Эта страница ещё закрыта.';page.appendChild(d)}else{const seenIn=pg.parts.filter((p,i)=>diarySeen.has(pg.id+':'+i)).length;const dt=document.createElement('div');dt.className='d-date';dt.textContent=pg.date+' · '+seenIn+' из '+pg.parts.length;page.appendChild(dt);diaryParts(pg).forEach(x=>{const el=document.createElement('p');el.className='d-p';if(x.veiled){el.className+=' d-veil';el.textContent='▒▒▒▒▒▒ ▒▒▒▒▒ ▒▒▒▒▒▒▒▒ ▒▒▒▒'}else{if(x.p.t==='strike')el.className+=' d-strike';if(x.p.t==='torn')el.className+=' d-torn';el.textContent=x.p.s;diarySeen.add(pg.id+':'+x.i)}page.appendChild(el)});if(seenIn<pg.parts.length){const nt=document.createElement('div');nt.className='d-note';nt.textContent='Часть записей этого дня зависит от того, как он прошёл.';page.appendChild(nt)}delete diaryFresh[id];diarySave()}diaryRenderTabs();diaryUpdateCount();diaryUpdateDot()}
+function markPageSeen(pg){let changed=false;pg.parts.forEach((p,i)=>{if(!condOk(p))return;if(p.lvl&&state.level<p.lvl)return;const k=pg.id+':'+i;if(!diarySeen.has(k)||!diarySeen.get(k)){diarySeen.set(k,p.s);changed=true}});if(changed)diarySave()}
+function diaryOnScene(key){let ch=false;diaryData().forEach(pg=>{if(!diaryUnlocked[pg.id]&&pg.at.indexOf(key)>=0){diaryUnlocked[pg.id]=true;diaryFresh[pg.id]=true;markPageSeen(pg);ch=true}});if(ch)diaryUnlockedSave();diaryUpdateCount();diaryUpdateDot()}
+function diaryShow(id){const pg=diaryData().find(x=>x.id===id);if(!pg)return;diaryCurrent=id;const page=document.getElementById('diaryPage');page.textContent='';page.scrollTop=0;if(!diaryUnlocked[id]){const d=document.createElement('div');d.className='d-lock';d.textContent='🔒 Эта страница ещё закрыта.';page.appendChild(d)}else{
+const seenIn=pg.parts.filter((p,i)=>diarySeen.has(pg.id+':'+i)).length;
+const dt=document.createElement('div');dt.className='d-date';dt.textContent=pg.date+' · '+seenIn+' из '+pg.parts.length;page.appendChild(dt);
+const shown={};
+diaryParts(pg).forEach(x=>{shown[x.i]=true;const el=document.createElement('p');el.className='d-p';if(x.veiled){el.className+=' d-veil';el.textContent='▒▒▒▒▒▒ ▒▒▒▒▒ ▒▒▒▒▒▒▒▒ ▒▒▒▒'}else{if(x.p.t==='strike')el.className+=' d-strike';if(x.p.t==='torn')el.className+=' d-torn';el.textContent=x.p.s;const k=pg.id+':'+x.i;if(!diarySeen.has(k)||!diarySeen.get(k))diarySeen.set(k,x.p.s)}page.appendChild(el)});
+// Записи из прошлых линий: читал раньше, но сейчас флаги другие — показываем серым.
+const arch=[];pg.parts.forEach((p,i)=>{if(shown[i])return;const k=pg.id+':'+i;if(!diarySeen.has(k))return;arch.push({p:p,t:diarySeen.get(k)||p.s})});
+if(arch.length){const h=document.createElement('div');h.className='d-arch-head';h.textContent='· из прошлой линии ·';page.appendChild(h);
+arch.forEach(x=>{const el=document.createElement('p');el.className='d-p d-arch';if(x.p.t==='strike')el.className+=' d-strike';if(x.p.t==='torn')el.className+=' d-torn';el.textContent=x.t;page.appendChild(el)})}
+if(seenIn<pg.parts.length){const nt=document.createElement('div');nt.className='d-note';nt.textContent='Часть записей этого дня зависит от того, как он прошёл.';page.appendChild(nt)}
+delete diaryFresh[id];diarySave()}diaryRenderTabs();diaryUpdateCount();diaryUpdateDot()}
 function diaryRenderTabs(){const box=document.getElementById('diaryTabs');box.textContent='';diaryData().forEach(pg=>{const b=document.createElement('button');b.type='button';b.className='d-tab'+(pg.id===diaryCurrent?' on':'')+(diaryFresh[pg.id]?' fresh':'');b.dataset.id=pg.id;b.textContent=(diaryUnlocked[pg.id]?'':'🔒 ')+pg.title;box.appendChild(b)})}
 function diaryOpenUi(){const data=diaryData();let id=null;for(const pg of data){if(diaryFresh[pg.id]){id=pg.id;break}}if(!id){for(const pg of data){if(diaryUnlocked[pg.id])id=pg.id}}if(!id&&data.length)id=data[0].id;diaryOpen=true;document.getElementById('diaryOverlay').classList.add('visible');if(id)diaryShow(id);else{diaryRenderTabs();diaryUpdateCount()}}
 function diaryCloseUi(){diaryOpen=false;document.getElementById('diaryOverlay').classList.remove('visible')}
@@ -969,7 +992,9 @@ if(target.closest('#dayBadge')){openDays();return}
 if(target.closest('#skipBtn')){skipToChoices();return}
 const dayItem=target.closest('[data-day]');if(dayItem){openRewindConfirm(+dayItem.dataset.day);return}
 const resumeBtn=target.closest('[data-resume]');if(resumeBtn){const d=pendingSave;pendingSave=null;if(!applySave(d)){clearProgress();location.reload()}return}
-const choiceBtn=target.closest('.choice');if(choiceBtn&&choiceBtn.dataset.next&&!choiceBtn.disabled){const choices=document.querySelectorAll('.choice');choices.forEach(b=>b.disabled=true);state.waitingForClick=false;state.afterClick=null;state.clickLocked=true;if(choiceBtn.dataset.choice!==undefined){undoArm(state.scene,state.step,+choiceBtn.dataset.choice)}else{undoClear()}saveProgress(choiceBtn.dataset.next);setTimeout(()=>{state.clickLocked=false;playScene(choiceBtn.dataset.next)},250);return}if(state.typing){state.clickLocked=true;skipTyping();setTimeout(()=>{state.clickLocked=false},100);return}if(state.waitingForClick){advanceStep()}});
+const choiceBtn=target.closest('.choice');if(choiceBtn&&choiceBtn.dataset.next&&!choiceBtn.disabled){const choices=document.querySelectorAll('.choice');choices.forEach(b=>b.disabled=true);state.waitingForClick=false;state.afterClick=null;state.clickLocked=true;if(choiceBtn.dataset.choice!==undefined){undoArm(state.scene,state.step,+choiceBtn.dataset.choice)}else{undoClear()}
+seenScenes.add(state.scene);seenSave();
+saveProgress(choiceBtn.dataset.next);setTimeout(()=>{state.clickLocked=false;playScene(choiceBtn.dataset.next)},250);return}if(state.typing){state.clickLocked=true;skipTyping();setTimeout(()=>{state.clickLocked=false},100);return}if(state.waitingForClick){advanceStep()}});
 if(window.Telegram&&window.Telegram.WebApp){window.Telegram.WebApp.ready();window.Telegram.WebApp.expand()}
 window.addEventListener('load',()=>{updateStats();diaryUpdateCount();if(getLockLeft()>0){showLock();return}
 const go=(d)=>{if(d&&d.v===SAVE_VERSION&&resumeSceneOf(d.s)){showResume(d);return}setTimeout(()=>playScene('intro'),500)};
