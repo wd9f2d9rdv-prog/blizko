@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- blizko build 2026-12-09 18:14 -->
+<!-- blizko build 2026-12-09 18:19 -->
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
@@ -961,7 +961,9 @@ diaryData().forEach(pg=>pg.parts.forEach((p,i)=>{const k=pg.id+':'+i;if(m.has(k)
 return m}
 const diarySeen=diaryLoad();
 function diarySave(){const o={};diarySeen.forEach((v,k)=>{o[k]=v||''});try{localStorage.setItem(DIARY_KEY,JSON.stringify(o))}catch(e){}}
-function diaryUnlockedLoad(){try{const a=JSON.parse(localStorage.getItem(DIARY_PAGES_KEY)||'[]');if(Array.isArray(a))a.forEach(id=>{if(typeof id==='string')diaryUnlocked[id]=true})}catch(e){}}
+function diaryUnlockedLoad(){let loaded=false;try{const a=JSON.parse(localStorage.getItem(DIARY_PAGES_KEY)||'[]');if(Array.isArray(a)&&a.length){a.forEach(id=>{if(typeof id==='string')diaryUnlocked[id]=true});loaded=true}}catch(e){}
+// Старая версия не хранила открытые страницы: восстанавливаем их по собранным записям.
+if(!loaded){diarySeen.forEach((v,k)=>{const id=String(k).split(':')[0];if(id)diaryUnlocked[id]=true});if(Object.keys(diaryUnlocked).length)diaryUnlockedSave()}}
 function diaryUnlockedSave(){try{localStorage.setItem(DIARY_PAGES_KEY,JSON.stringify(Object.keys(diaryUnlocked)))}catch(e){}}
 diaryUnlockedLoad();
 function diaryParts(pg){const out=[];pg.parts.forEach((p,i)=>{if(condOk(p))out.push({p:p,i:i,veiled:!!(p.lvl&&state.level<p.lvl)})});return out}
