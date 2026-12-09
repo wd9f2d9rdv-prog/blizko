@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- blizko build 2026-12-05 18:07 -->
+<!-- blizko build 2026-12-08 20:21 -->
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
@@ -82,15 +82,36 @@ html,body{width:100%;height:100%;overflow:hidden;font-family:-apple-system,Blink
 .d-torn{margin:16px -6px 12px;padding:10px 12px;background:#e3d3b4;border-top:2px dashed rgba(90,70,50,.5);border-bottom:2px dashed rgba(90,70,50,.5);transform:rotate(-.8deg)}
 .d-veil{opacity:.35;letter-spacing:2px;user-select:none;-webkit-user-select:none}
 .d-lock{text-align:center;opacity:.6;padding:30px 0;font-size:15px}
+.d-note{font-size:12px;opacity:.55;margin-top:14px;line-height:1.5}
+.speaker.hidden{display:none}
+.speaker.thoughts{color:#cbb6dc}
+.speaker.thoughts::before{background:#cbb6dc;opacity:.7}
+.undo-btn{display:none}
+.undo-btn.on{display:flex}
+.skip-row{display:none;justify-content:flex-end;flex-shrink:0}
+.skip-row.on{display:flex}
+.skip-btn{padding:4px 10px;border-radius:10px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);color:#d8cabb;font-size:11px;font-family:inherit;cursor:pointer}
+.skip-btn:active{background:rgba(255,176,136,.2)}
+.choice.chosen{background:rgba(255,176,136,.16);border-color:rgba(255,176,136,.45)}
+.day-badge{cursor:pointer;font-family:inherit;color:#fff}
+.day-badge::after{content:' ▾';font-size:9px;opacity:.7}
+@media (max-width:440px){.chapter-badge{display:none}}
+.days-list{display:flex;flex-direction:column;gap:8px;margin-bottom:16px;max-height:52vh;overflow-y:auto;text-align:left}
+.day-item{padding:10px 14px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);border-radius:12px;color:#f5ece0;font-size:14px;font-family:inherit;cursor:pointer;text-align:left}
+.day-item:active{background:rgba(255,176,136,.2)}
+.day-item.current{opacity:.5;pointer-events:none}
+.modal-btns{display:flex;gap:10px;justify-content:center}
+.modal button.ghost{background:rgba(255,255,255,.12);box-shadow:none}
 </style>
 </head>
 <body>
 <div class="scene"><div class="scene-bg" id="sceneBg"></div></div>
 <div class="topbar">
 <div class="chapter-badge">Близко · Глава 1</div>
-<div class="day-badge" id="dayBadge">День 1</div>
+<div class="day-badge" id="dayBadge" role="button" tabindex="0">День 1</div>
 </div>
 <div class="top-stats">
+<button class="diary-btn undo-btn" id="undoBtn" type="button" aria-label="Отменить выбор">↶</button>
 <button class="diary-btn" id="diaryBtn" type="button" aria-label="Дневник">📓<span class="dot"></span></button>
 <div class="heart-wrap" id="heart">
 <svg viewBox="0 0 40 40"><defs><clipPath id="heartClip"><path d="M20 34 C 8 24, 4 16, 8 10 C 11 6, 16 6, 20 12 C 24 6, 29 6, 32 10 C 36 16, 32 24, 20 34 Z"/></clipPath></defs><path class="heart-outline" d="M20 34 C 8 24, 4 16, 8 10 C 11 6, 16 6, 20 12 C 24 6, 29 6, 32 10 C 36 16, 32 24, 20 34 Z"/><g clip-path="url(#heartClip)"><rect class="heart-fill-clip" id="heartFill" x="0" y="40" width="40" height="40"/><path class="heart-wave" d="M -10 0 Q 0 -3, 10 0 T 30 0 T 50 0 L 50 10 L -10 10 Z" fill="rgba(255,255,255,0.25)"/></g></svg>
@@ -102,6 +123,7 @@ html,body{width:100%;height:100%;overflow:hidden;font-family:-apple-system,Blink
 </div>
 <div class="dialogue-box"><div class="dialogue-card">
 <div class="speaker narrator" id="speaker">—</div>
+<div class="skip-row" id="skipRow"><button class="skip-btn" id="skipBtn" type="button">▶▶ пропустить до выбора</button></div>
 <div class="text" id="text"><span class="cursor"></span></div>
 <div class="choices" id="choices"></div>
 <div class="continue-hint" id="continueHint" style="display:none;">нажмите, чтобы продолжить</div>
@@ -115,9 +137,21 @@ html,body{width:100%;height:100%;overflow:hidden;font-family:-apple-system,Blink
 <div class="modal-overlay" id="modal"><div class="modal">
 <h2 id="modalTitle">Новый уровень!</h2><div class="gift">🎁</div><p id="modalText">Ты достиг 10 уровня. Награда разблокирована.</p><button data-action="closeModal">Забрать</button>
 </div></div>
+<div class="modal-overlay" id="undoOverlay"><div class="modal">
+<h2>Вернуться к выбору?</h2><p>Отменить можно один раз за выбор.</p>
+<div class="modal-btns"><button data-action="undoYes">Вернуться</button><button class="ghost" data-action="undoNo">Остаться</button></div>
+</div></div>
+<div class="modal-overlay" id="daysOverlay"><div class="modal">
+<h2>Дни</h2><div class="days-list" id="daysList"></div>
+<button class="ghost" data-action="daysClose">Закрыть</button>
+</div></div>
+<div class="modal-overlay" id="rewindOverlay"><div class="modal">
+<h2 id="rewindTitle">Вернуться к началу дня?</h2><p id="rewindText">Всё, что после него, начнётся заново. Дневник и концовки сохранятся.</p>
+<div class="modal-btns"><button data-action="rewindYes">Вернуться</button><button class="ghost" data-action="rewindNo">Отмена</button></div>
+</div></div>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script>
-const state=Object.seal({xp:0,level:1,affection:0,flags:{},scene:null,step:0,typing:false,typeTimer:null,currentOnDone:null,currentFullText:'',afterClick:null,waitingForClick:false,clickLocked:false});
+const state=Object.seal({xp:0,level:1,affection:0,flags:{},scene:null,step:0,typing:false,typeTimer:null,currentOnDone:null,currentFullText:'',afterClick:null,waitingForClick:false,clickLocked:false,sceneSeenBefore:false});
 function setBackground(url){const el=document.getElementById('sceneBg');if(!el)return;if(el.dataset.url===url)return;el.style.opacity=0;setTimeout(()=>{el.style.backgroundImage=`url('${url}')`;el.dataset.url=url;requestAnimationFrame(()=>{el.style.opacity=1})},300)}
 function xpForLevel(l){return Math.floor(180*Math.pow(1.22,l-1))}
 let statsDirty=false;
@@ -127,7 +161,8 @@ function addAffection(a){state.affection=Math.max(0,Math.min(100,state.affection
 let toastTimer=null;
 function showToast(t){const el=document.getElementById('toast');el.textContent=t;el.classList.add('visible');if(toastTimer)clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('visible'),2000)}
 function showLevelModal(l){document.getElementById('modalTitle').textContent=`Уровень ${l}!`;document.getElementById('modalText').textContent='Награда за каждые 10 уровней разблокирована. Продолжай путь.';document.getElementById('modal').classList.add('visible')}
-function typeText(speaker,text,onDone){const speakerEl=document.getElementById('speaker');const textEl=document.getElementById('text');speakerEl.textContent=speaker;speakerEl.className='speaker'+((speaker==='—'||speaker==='')?' narrator':'');textEl.textContent='';const textNode=document.createTextNode('');const cursor=document.createElement('span');cursor.className='cursor';textEl.appendChild(textNode);textEl.appendChild(cursor);state.typing=true;state.waitingForClick=false;state.currentFullText=text;state.currentOnDone=typeof onDone==='function'?onDone:null;let i=0;const len=text.length;if(state.typeTimer){clearInterval(state.typeTimer);state.typeTimer=null}if(len===0){cursor.remove();state.typing=false;const cb=state.currentOnDone;state.currentOnDone=null;if(cb)cb();return}state.typeTimer=setInterval(()=>{if(i>=len){clearInterval(state.typeTimer);state.typeTimer=null;cursor.remove();textNode.textContent=text;state.typing=false;const cb=state.currentOnDone;state.currentOnDone=null;if(cb)cb();return}textNode.textContent=text.slice(0,i+1);i++},28)}
+function applySpeaker(el,speaker,text){const s=speaker||'';if(s==='—'||s===''){if(/^\s*\(/.test(text||'')){el.textContent='мысли';el.className='speaker narrator thoughts'}else{el.textContent='';el.className='speaker hidden'}}else{el.textContent=s;el.className='speaker'}}
+function typeText(speaker,text,onDone){const speakerEl=document.getElementById('speaker');const textEl=document.getElementById('text');applySpeaker(speakerEl,speaker,text);textEl.textContent='';const textNode=document.createTextNode('');const cursor=document.createElement('span');cursor.className='cursor';textEl.appendChild(textNode);textEl.appendChild(cursor);state.typing=true;state.waitingForClick=false;state.currentFullText=text;state.currentOnDone=typeof onDone==='function'?onDone:null;let i=0;const len=text.length;if(state.typeTimer){clearInterval(state.typeTimer);state.typeTimer=null}if(len===0){cursor.remove();state.typing=false;const cb=state.currentOnDone;state.currentOnDone=null;if(cb)cb();return}state.typeTimer=setInterval(()=>{if(i>=len){clearInterval(state.typeTimer);state.typeTimer=null;cursor.remove();textNode.textContent=text;state.typing=false;const cb=state.currentOnDone;state.currentOnDone=null;if(cb)cb();return}textNode.textContent=text.slice(0,i+1);i++},28)}
 function skipTyping(){if(!state.typing)return;if(state.typeTimer){clearInterval(state.typeTimer);state.typeTimer=null}const textEl=document.getElementById('text');const cursor=textEl.querySelector('.cursor');if(cursor)cursor.remove();textEl.textContent=state.currentFullText;state.typing=false;const cb=state.currentOnDone;state.currentOnDone=null;if(cb)cb()}
 const scenes=Object.freeze({
 
@@ -761,7 +796,7 @@ const DIARY=[
 {s:'Он пришёл раньше. Я видела его от моста: стоял у перил и смотрел на воду, чтобы не смотреть на часы.'},
 {s:'Он снял с себя куртку и положил мне на плечи. Вторая куртка за неделю. Я начинаю привыкать.'},
 {s:'Мы были в кино. Впервые за год, и сразу с ним. Он взял меня за руку на середине фильма, а я сделала вид, что не заметила. Хотя заметила всё.',if:'day7Cinema'},
-{s:'Он взял меня за руку. На подлокотнике, в темноте, как в кино. Только это было не в кино.',if:'day7HeldHand',ifNot:'day7Cinema'},
+{s:'Он взял меня за руку. Я не убрала. Сначала думала, что неловко, а потом перестала думать.',if:'day7HeldHand'},
 {s:'Я сказала вслух, что испугалась и что решила уйти первой. Слова были некрасивые и не по порядку, но я их сказала.'},
 {s:'Я дописала пятницу. Рука дрожала, но дописала. Теперь это есть, и уже не спрятать.',if:'day7MatchTold'},
 {s:'Я поцеловала его в щёку. Сама. Теперь буду вспоминать это до среды и краснеть.',if:'day7Kissed'},
@@ -775,39 +810,123 @@ const DIARY=[
 const LOCK_KEY='blizko_lock_until';const LOCK_MS=3600000;
 function getLockLeft(){try{const t=parseInt(localStorage.getItem(LOCK_KEY)||'0',10);return Math.max(0,t-Date.now())}catch(e){return 0}}
 function setLock(){try{localStorage.setItem(LOCK_KEY,String(Date.now()+LOCK_MS))}catch(e){}}
-function showLock(){const sp=document.getElementById('speaker');const tx=document.getElementById('text');const ch=document.getElementById('choices');document.getElementById('continueHint').style.display='none';ch.textContent='';sp.textContent='—';sp.className='speaker narrator';let iv=null;const tick=()=>{const left=getLockLeft();if(left<=0){if(iv)clearInterval(iv);try{localStorage.removeItem(LOCK_KEY)}catch(e){}tx.textContent='Можно начать заново.';ch.textContent='';const b=document.createElement('button');b.className='choice';b.textContent='↻ Начать заново';b.dataset.action='restart';ch.appendChild(b);return}const m=Math.floor(left/60000);const sec=Math.floor((left%60000)/1000);tx.textContent='Ника сейчас не хочет разговаривать.\nВернуться можно через '+m+':'+String(sec).padStart(2,'0')+'.'};iv=setInterval(tick,1000);tick()}
+function showLock(){undoClear();const sr=document.getElementById('skipRow');if(sr)sr.classList.remove('on');const sp=document.getElementById('speaker');const tx=document.getElementById('text');const ch=document.getElementById('choices');document.getElementById('continueHint').style.display='none';ch.textContent='';sp.textContent='';sp.className='speaker hidden';let iv=null;const tick=()=>{const left=getLockLeft();if(left<=0){if(iv)clearInterval(iv);try{localStorage.removeItem(LOCK_KEY)}catch(e){}tx.textContent='Можно начать заново.';ch.textContent='';const b=document.createElement('button');b.className='choice';b.textContent='↻ Начать заново';b.dataset.action='restart';ch.appendChild(b);return}const m=Math.floor(left/60000);const sec=Math.floor((left%60000)/1000);tx.textContent='Ника сейчас не хочет разговаривать.\nВернуться можно через '+m+':'+String(sec).padStart(2,'0')+'.'};iv=setInterval(tick,1000);tick()}
 // ==================== СОХРАНЕНИЕ ПРОГРЕССА ====================
 // Прогресс уходит в Telegram CloudStorage (тот же Telegram-аккаунт на любом устройстве)
 // и дублируется в localStorage (работает вне Telegram и без сети). Регистрации нет: игрока узнаёт Telegram.
 const SAVE_KEY='blizko_save';const SAVE_VERSION=1;let pendingSave=null;
+// Новые данные (дни, прочитанное) лежат отдельными ключами: старые сохранения не трогаем.
+const DAYS_KEY='blizko_days_v1';const BACKUP_KEY='blizko_line_v1';const SEEN_KEY='blizko_seen_v1';
 function tgApp(){return (window.Telegram&&window.Telegram.WebApp)?window.Telegram.WebApp:null}
-function saveSnapshot(nextScene){return {v:SAVE_VERSION,s:nextScene,xp:state.xp,level:state.level,aff:state.affection,f:Object.keys(state.flags).filter(k=>state.flags[k]),t:Date.now()}}
-function saveProgress(nextScene){const d=saveSnapshot(nextScene);try{localStorage.setItem(SAVE_KEY,JSON.stringify(d))}catch(e){}const w=tgApp();if(w&&w.CloudStorage){try{w.CloudStorage.setItem(SAVE_KEY,JSON.stringify(d),function(){})}catch(e){}}}
+function saveSnapshot(nextScene,extra){const d={v:SAVE_VERSION,s:nextScene,xp:state.xp,level:state.level,aff:state.affection,f:Object.keys(state.flags).filter(k=>state.flags[k]),t:Date.now()};if(extra)for(const k in extra)d[k]=extra[k];return d}
+function saveProgress(nextScene,extra){const d=saveSnapshot(nextScene,extra);try{localStorage.setItem(SAVE_KEY,JSON.stringify(d))}catch(e){}const w=tgApp();if(w&&w.CloudStorage){try{w.CloudStorage.setItem(SAVE_KEY,JSON.stringify(d),function(){})}catch(e){}}}
 function clearProgress(){try{localStorage.removeItem(SAVE_KEY)}catch(e){}const w=tgApp();if(w&&w.CloudStorage){try{w.CloudStorage.removeItem(SAVE_KEY,function(){})}catch(e){}}}
 function readLocalSave(){try{const s=localStorage.getItem(SAVE_KEY);return s?JSON.parse(s):null}catch(e){return null}}
 function pickSave(a,b){if(!a)return b;if(!b)return a;return (a.t||0)>=(b.t||0)?a:b}
 function resumeSceneOf(key){if(typeof key!=='string'||!key)return null;if(scenes[key])return key;const m=/^(day\d)_/.exec(key);if(m&&scenes[m[1]+'_start'])return m[1]+'_start';return scenes['intro']?'intro':null}
-function applySave(d){if(!d||d.v!==SAVE_VERSION)return false;const key=resumeSceneOf(d.s);if(!key)return false;state.xp=d.xp|0;state.level=(d.level|0)||1;state.affection=d.aff|0;state.flags={};(d.f||[]).forEach(k=>{if(typeof k==='string')state.flags[k]=true});updateStats();playScene(key);return true}
-function showResume(d){pendingSave=d;document.getElementById('choices').textContent='';typeText('—','· Сохранение ·\n· '+dayLabelOf(d.s)+' ·\n\nПродолжить с этого места?',()=>{const c=document.getElementById('choices');c.textContent='';const b1=document.createElement('button');b1.className='choice';b1.textContent='▶ Продолжить';b1.dataset.resume='1';c.appendChild(b1);const b2=document.createElement('button');b2.className='choice';b2.textContent='↻ Начать заново';b2.dataset.action='restart';c.appendChild(b2)})}
+function applySave(d){if(!d||d.v!==SAVE_VERSION)return false;const key=resumeSceneOf(d.s);if(!key)return false;state.xp=d.xp|0;state.level=(d.level|0)||1;state.affection=d.aff|0;state.flags={};(d.f||[]).forEach(k=>{if(typeof k==='string')state.flags[k]=true});updateStats();if(d.na&&key===d.s&&scenes[key]){playScene(key,{step:(d.st|0)||0,noActions:true})}else{playScene(key)}return true}
+function showResume(d){undoClear();const sr=document.getElementById('skipRow');if(sr)sr.classList.remove('on');pendingSave=d;document.getElementById('choices').textContent='';typeText('—','· Сохранение ·\n· '+dayLabelOf(d.s)+' ·\n\nПродолжить с этого места?',()=>{const c=document.getElementById('choices');c.textContent='';const b1=document.createElement('button');b1.className='choice';b1.textContent='▶ Продолжить';b1.dataset.resume='1';c.appendChild(b1);const b2=document.createElement('button');b2.className='choice';b2.textContent='↻ Начать заново';b2.dataset.action='restart';c.appendChild(b2)})}
 function dayLabelOf(s){if(!s)return 'День 1';if(s.startsWith('day7_'))return 'День 7';if(s.startsWith('day6_'))return 'День 6';if(s.startsWith('day5_'))return 'День 5';if(s.startsWith('day4_'))return 'День 4';if(s.startsWith('day3_night'))return 'День 3 · Ночь';if(s.startsWith('day3_evening'))return 'День 3 · Вечер';if(s.startsWith('day3_'))return 'День 3';if(s.startsWith('day2_evening'))return 'День 2 · Вечер';if(s.startsWith('day2_'))return 'День 2';if(s.startsWith('evening_'))return 'День 1 · Вечер';return 'День 1'}
 function updateBadge(){document.getElementById('dayBadge').textContent=dayLabelOf(state.scene||'')}
-function playScene(sceneKey){if(sceneKey==='RESTART'){location.reload();return}
+function playScene(sceneKey,opt){if(sceneKey==='RESTART'){location.reload();return}
+const requested=sceneKey;const noAct=!!(opt&&opt.noActions);
+if(!noAct){
 // Скрытая концовка: порог 80 симпатии на входе в walkhome (сессия 8: снижен со 100, максимум к этому моменту = 91)
 if(sceneKey==='day2_evening_walkhome'&&state.affection>=80){sceneKey='day2_evening_hidden'}
 // День 3: выбор начала по флагам Дня 2 (скрытое > холодное > тёплое)
 if(sceneKey==='day3_start'){const f=state.flags;sceneKey=f.hiddenEnding?'day3_morning_hidden':((f.pushedTooHardEvening||f.alinaGotCold||f.alinaRefusedJacket)?'day3_morning_cold':'day3_morning_warm')}
 // Вечер Дня 3: сначала подарок (куплен и ещё не вручён), потом стол для библиотеки
 if(sceneKey==='day3_evening_table'){const f=state.flags;if(!f.day3GiftGiven&&(f.day3ShopTea||f.day3ShopBook||f.day3ShopFlowers)){sceneKey=f.day3ShopTea?'day3_evening_gift_tea':(f.day3ShopBook?'day3_evening_gift_book':'day3_evening_gift_flowers')}else if(f.day3FreeLibrary){sceneKey='day3_evening_table_lib'}}
-const scene=scenes[sceneKey];if(!scene)return;diaryOnScene(sceneKey);if(sceneKey==='day3_cold_ending')setLock();if(state.typeTimer){clearInterval(state.typeTimer);state.typeTimer=null}state.typing=false;state.currentOnDone=null;state.currentFullText='';state.afterClick=null;state.waitingForClick=false;state.scene=sceneKey;state.step=0;document.getElementById('choices').textContent='';document.getElementById('continueHint').style.display='none';updateBadge();if(scene.bg)setBackground(scene.bg);playStep()}
+}
+const scene=scenes[sceneKey];if(!scene)return;
+if(!noAct)dayCheckpoint(requested);
+const seenBefore=seenScenes.has(sceneKey);seenScenes.add(sceneKey);seenSave();state.sceneSeenBefore=seenBefore;
+diaryOnScene(sceneKey);if(sceneKey==='day3_cold_ending')setLock();if(state.typeTimer){clearInterval(state.typeTimer);state.typeTimer=null}state.typing=false;state.currentOnDone=null;state.currentFullText='';state.afterClick=null;state.waitingForClick=false;state.scene=sceneKey;state.step=0;document.getElementById('choices').textContent='';document.getElementById('continueHint').style.display='none';updateBadge();if(scene.bg)setBackground(scene.bg);if(noAct){state.step=Math.max(0,Math.min(opt.step|0,scene.steps.length-1));renderStepInstant(scene,state.step);finishScene(scene);return}updateSkipBtn();playStep()}
 function condOk(o){const f=state.flags;if(o.if&&!f[o.if])return false;if(o.ifNot&&f[o.ifNot])return false;return true}
 function nextVisibleStep(scene,from){for(let i=from;i<scene.steps.length;i++){if(condOk(scene.steps[i]))return i}return -1}
-function finishScene(scene){const hint=document.getElementById('continueHint');if(scene.choices&&scene.choices.some(condOk)){renderChoices(scene.choices);return}if(scene.choices){showEnding();return}hint.style.display='block';state.waitingForClick=true;state.afterClick=showEnding}
+function finishScene(scene){const hint=document.getElementById('continueHint');const row=document.getElementById('skipRow');if(row)row.classList.remove('on');if(scene.choices&&scene.choices.some(condOk)){renderChoices(scene.choices);return}if(scene.choices){showEnding();return}hint.style.display='block';state.waitingForClick=true;state.afterClick=showEnding}
 function playStep(){const scene=scenes[state.scene];if(!scene)return;const idx=nextVisibleStep(scene,state.step);state.waitingForClick=false;state.afterClick=null;document.getElementById('continueHint').style.display='none';if(idx<0){finishScene(scene);return}state.step=idx;const step=scene.steps[idx];if(step.bg)setBackground(step.bg);if(step.action&&typeof step.action==='function'){step.action()}typeText(step.speaker,step.text,()=>{if(nextVisibleStep(scene,state.step+1)>=0){document.getElementById('continueHint').style.display='block';state.waitingForClick=true;return}finishScene(scene)})}
 function advanceStep(){if(!state.waitingForClick||state.typing)return;state.waitingForClick=false;if(state.afterClick){const fn=state.afterClick;state.afterClick=null;fn();return}state.step++;playStep()}
-function renderChoices(choices){const container=document.getElementById('choices');container.textContent='';choices.forEach((c)=>{if(!condOk(c))return;const btn=document.createElement('button');btn.className='choice';btn.textContent=c.text;btn.dataset.next=c.next;container.appendChild(btn)})}
+function renderChoices(choices){const container=document.getElementById('choices');container.textContent='';const row=document.getElementById('skipRow');if(row)row.classList.remove('on');let vi=0;choices.forEach((c)=>{if(!condOk(c))return;const btn=document.createElement('button');btn.className='choice';btn.textContent=c.text;btn.dataset.next=c.next;btn.dataset.choice=String(vi++);container.appendChild(btn)})}
+// ==================== ОТМЕНА ВЫБОРА ====================
+// Снимок до выбора, живёт до следующего выбора. Один раз на выбор, без таймера.
+let undoData=null;
+const undoUsedScenes=new Set();
+function undoClear(){undoData=null;const b=document.getElementById('undoBtn');if(b)b.classList.remove('on')}
+function undoArm(sceneKey,stepIdx,picked){if(undoUsedScenes.has(sceneKey)){undoClear();return}const bgEl=document.getElementById('sceneBg');undoData={scene:sceneKey,step:stepIdx|0,xp:state.xp,level:state.level,aff:state.affection,flags:Object.assign({},state.flags),picked:picked|0,bg:(bgEl&&bgEl.dataset.url)||''};const b=document.getElementById('undoBtn');if(b)b.classList.add('on')}
+function renderStepInstant(scene,idx){const step=scene.steps[idx];if(!step)return;if(step.bg)setBackground(step.bg);const sp=document.getElementById('speaker');const tx=document.getElementById('text');applySpeaker(sp,step.speaker,step.text);tx.textContent=step.text;state.currentFullText=step.text;state.typing=false;state.currentOnDone=null;state.waitingForClick=false;state.afterClick=null;document.getElementById('continueHint').style.display='none'}
+function undoApply(){const d=undoData;if(!d)return;const scene=scenes[d.scene];if(!scene){undoClear();return}
+undoUsedScenes.add(d.scene);
+if(state.typeTimer){clearInterval(state.typeTimer);state.typeTimer=null}
+state.typing=false;state.currentOnDone=null;state.afterClick=null;state.waitingForClick=false;state.clickLocked=false;
+state.xp=d.xp|0;state.level=d.level|0;state.affection=d.aff|0;
+state.flags={};for(const k in d.flags){if(d.flags[k])state.flags[k]=true}
+updateStats();
+state.scene=d.scene;state.step=d.step|0;
+document.getElementById('choices').textContent='';
+document.getElementById('continueHint').style.display='none';
+updateBadge();
+if(d.bg)setBackground(d.bg);
+renderStepInstant(scene,state.step);
+finishScene(scene);
+const btn=document.querySelector('#choices [data-choice="'+d.picked+'"]');if(btn)btn.classList.add('chosen');
+saveProgress(d.scene,{st:state.step,na:1});
+undoClear();
+showToast('Выбор отменён');}
+// ==================== ПРОПУСК ПРОЧИТАННОГО ====================
+const seenScenes=(function(){try{const a=JSON.parse(localStorage.getItem(SEEN_KEY)||'[]');return new Set(Array.isArray(a)?a:[])}catch(e){return new Set()}})();
+function seenSave(){try{localStorage.setItem(SEEN_KEY,JSON.stringify([...seenScenes]))}catch(e){}}
+function updateSkipBtn(){const row=document.getElementById('skipRow');if(!row)return;const scene=scenes[state.scene];const on=!!(scene&&state.sceneSeenBefore&&scene.choices&&scene.choices.some(condOk));row.classList.toggle('on',on)}
+function skipToChoices(){const scene=scenes[state.scene];if(!scene||!state.sceneSeenBefore)return;
+if(state.typeTimer){clearInterval(state.typeTimer);state.typeTimer=null}
+state.typing=false;state.currentOnDone=null;state.waitingForClick=false;state.afterClick=null;
+let i=(state.step|0)+1,g=0;
+while(i<scene.steps.length&&g++<400){const st=scene.steps[i];if(condOk(st)){if(st.bg)setBackground(st.bg);if(st.action&&typeof st.action==='function'){try{st.action()}catch(e){}}}i++}
+state.step=scene.steps.length-1;
+document.getElementById('skipRow').classList.remove('on');
+finishScene(scene)}
+// ==================== ДНИ (КОНТРОЛЬНЫЕ ТОЧКИ) ====================
+const DAY_STARTS={intro:1,day2_prologue:2,day3_start:3,day4_start:4,day5_start:5,day6_start:6,day7_start:7};
+const DAY_NAMES={1:'Понедельник',2:'Вторник',3:'Среда',4:'Четверг',5:'Пятница',6:'Суббота',7:'Воскресенье'};
+function loadDays(){try{const a=JSON.parse(localStorage.getItem(DAYS_KEY)||'[]');const o={};(Array.isArray(a)?a:[]).forEach(x=>{if(x&&x.day)o[x.day]=x});return o}catch(e){return {}}}
+function saveDays(o){try{localStorage.setItem(DAYS_KEY,JSON.stringify(Object.keys(o).map(k=>o[k]).sort((a,b)=>a.day-b.day)))}catch(e){}}
+function dayCheckpoint(requested){const day=DAY_STARTS[requested];if(!day)return;const all=loadDays();all[day]={day:day,scene:requested,xp:state.xp,level:state.level,aff:state.affection,f:Object.keys(state.flags).filter(k=>state.flags[k]),t:Date.now()};saveDays(all)}
+function dayNumOf(s){if(!s)return 1;const m=/^day(\d)_/.exec(s);return m?+m[1]:1}
+let rewindTarget=0;
+function openDays(){const all=loadDays();const cur=dayNumOf(state.scene||'');const box=document.getElementById('daysList');box.textContent='';
+const days=Object.keys(all).map(Number).sort((a,b)=>a-b);
+if(!days.length){const p=document.createElement('div');p.className='d-note';p.textContent='Пройденных дней пока нет.';box.appendChild(p)}
+days.forEach(d=>{const b=document.createElement('button');b.type='button';b.className='day-item'+(d===cur?' current':'');b.dataset.day=String(d);b.textContent='День '+d+' · '+DAY_NAMES[d]+(d===cur?' · сейчас':'');box.appendChild(b)});
+if(localStorage.getItem(BACKUP_KEY)){const b=document.createElement('button');b.type='button';b.className='day-item';b.dataset.action='restoreLine';b.textContent='↩ Вернуть прежнюю линию';box.appendChild(b)}
+document.getElementById('daysOverlay').classList.add('visible')}
+function openRewindConfirm(day){const all=loadDays();if(!all[day])return;if(day===dayNumOf(state.scene||''))return;rewindTarget=day;
+document.getElementById('rewindTitle').textContent='Вернуться к Дню '+day+'?';
+document.getElementById('rewindText').textContent='Всё, что после него, начнётся заново. Дневник и концовки сохранятся.';
+document.getElementById('daysOverlay').classList.remove('visible');
+document.getElementById('rewindOverlay').classList.add('visible')}
+function backupLine(){const all=loadDays();try{localStorage.setItem(BACKUP_KEY,JSON.stringify({days:Object.keys(all).map(k=>all[k]),save:readLocalSave(),t:Date.now()}))}catch(e){}}
+function doRewind(){const day=rewindTarget;const all=loadDays();const cp=all[day];if(!cp)return;
+backupLine();
+Object.keys(all).forEach(k=>{if(+k>day)delete all[k]});
+saveDays(all);
+undoClear();
+state.xp=cp.xp|0;state.level=(cp.level|0)||1;state.affection=cp.aff|0;
+state.flags={};(cp.f||[]).forEach(k=>{if(typeof k==='string')state.flags[k]=true});
+updateStats();
+saveProgress(cp.scene);
+playScene(cp.scene)}
+function restoreLine(){let b=null;try{b=JSON.parse(localStorage.getItem(BACKUP_KEY)||'null')}catch(e){}
+if(!b)return;
+if(Array.isArray(b.days)){const o={};b.days.forEach(x=>{if(x&&x.day)o[x.day]=x});saveDays(o)}
+const s=b.save;
+if(s&&s.v===SAVE_VERSION){try{localStorage.setItem(SAVE_KEY,JSON.stringify(s))}catch(e){}const w=tgApp();if(w&&w.CloudStorage){try{w.CloudStorage.setItem(SAVE_KEY,JSON.stringify(s),function(){})}catch(e){}}}
+try{localStorage.removeItem(BACKUP_KEY)}catch(e){}
+document.getElementById('daysOverlay').classList.remove('visible');
+undoClear();
+if(s&&s.v===SAVE_VERSION&&resumeSceneOf(s.s)){applySave(s)}else{location.reload()}}
 // Экран конца дня/главы: текст + кнопка перехода (если нужна) + «Начать заново»
-function endButtons(text,nextLabel,nextScene){document.getElementById('continueHint').style.display='none';document.getElementById('choices').textContent='';typeText('—',text,()=>{setTimeout(()=>{const c=document.getElementById('choices');c.textContent='';if(nextScene){const b1=document.createElement('button');b1.className='choice';b1.textContent=nextLabel;b1.dataset.next=nextScene;c.appendChild(b1)}const b2=document.createElement('button');b2.className='choice';b2.textContent='↻ Начать заново';b2.dataset.action='restart';c.appendChild(b2)},1500)})}
-function showEnding(){let endingText='';const s=state.scene||'';if(s==='day2_evening_hidden'){document.getElementById('choices').textContent='';typeText('—','· Скрытая концовка · Куртка · Дом ·\n· Конец дня 2 ·',()=>{setTimeout(()=>{const c=document.getElementById('choices');c.textContent='';const b=document.createElement('button');b.className='choice';b.textContent='↻ Начать заново';b.dataset.action='restart';c.appendChild(b)},1500)});return}
+function endButtons(text,nextLabel,nextScene){undoClear();const row=document.getElementById('skipRow');if(row)row.classList.remove('on');document.getElementById('continueHint').style.display='none';document.getElementById('choices').textContent='';typeText('—',text,()=>{setTimeout(()=>{const c=document.getElementById('choices');c.textContent='';if(nextScene){const b1=document.createElement('button');b1.className='choice';b1.textContent=nextLabel;b1.dataset.next=nextScene;c.appendChild(b1)}const b2=document.createElement('button');b2.className='choice';b2.textContent='↻ Начать заново';b2.dataset.action='restart';c.appendChild(b2)},1500)})}
+function showEnding(){undoClear();const row0=document.getElementById('skipRow');if(row0)row0.classList.remove('on');let endingText='';const s=state.scene||'';if(s==='day2_evening_hidden'){document.getElementById('choices').textContent='';typeText('—','· Скрытая концовка · Куртка · Дом ·\n· Конец дня 2 ·',()=>{setTimeout(()=>{const c=document.getElementById('choices');c.textContent='';const b=document.createElement('button');b.className='choice';b.textContent='↻ Начать заново';b.dataset.action='restart';c.appendChild(b)},1500)});return}
 if(s.startsWith('day2_evening')){endingText='Вечер закончился. Парк опустел. Фонари гаснут один за другим.';document.getElementById('choices').textContent='';typeText('—',endingText+'\n· Конец дня 2 ·',()=>{setTimeout(()=>{const c=document.getElementById('choices');c.textContent='';const b=document.createElement('button');b.className='choice';b.textContent='↻ Начать заново';b.dataset.action='restart';c.appendChild(b)},1500)});return}
 if(s.startsWith('day2_')){if(state.flags.day2Missed){endingText='Ты побежал. Но мысль о ней бежала рядом. Весь день.'}else if(state.flags.askedAboutMom){endingText='Она ушла быстро. Не попрощавшись. Ты остался с остывшим кофе.'}else if(state.flags.day2Support){endingText='Она осталась. Иногда молчание — это тоже разговор.'}else if(state.flags.day2Warm){endingText='Она осталась. Вы молчали до конца её чая. Это было... спокойно.'}else{endingText='День закончился. Но что-то изменилось.'}document.getElementById('choices').textContent='';typeText('—',endingText+'\n· Конец дня 2 ·',()=>{setTimeout(()=>{const c=document.getElementById('choices');c.textContent='';const b=document.createElement('button');b.className='choice';b.textContent='↻ Начать заново';b.dataset.action='restart';c.appendChild(b)},1500)});return}
 if(s==='day3_cold_ending'){document.getElementById('choices').textContent='';typeText('—','· Игра окончена ·\nМожно вернуться и пройти иначе.',()=>{setTimeout(()=>{const c=document.getElementById('choices');c.textContent='';const b=document.createElement('button');b.className='choice';b.textContent='↻ Начать заново';b.dataset.action='restart';c.appendChild(b)},1500)});return}
@@ -833,17 +952,24 @@ function diaryLoad(){try{const a=JSON.parse(localStorage.getItem(DIARY_KEY)||'[]
 const diarySeen=diaryLoad();
 function diarySave(){try{localStorage.setItem(DIARY_KEY,JSON.stringify([...diarySeen]))}catch(e){}}
 function diaryParts(pg){const out=[];pg.parts.forEach((p,i)=>{if(condOk(p))out.push({p:p,i:i,veiled:!!(p.lvl&&state.level<p.lvl)})});return out}
-function diaryUpdateCount(){let total=0,got=0;diaryData().forEach(pg=>{pg.parts.forEach((p,i)=>{total++;if(diarySeen.has(pg.id+':'+i))got++})});document.getElementById('diaryCount').textContent='Открыто '+got+' из '+total}
+function diaryUpdateCount(){let total=0,got=0,now=0;diaryData().forEach(pg=>{pg.parts.forEach((p,i)=>{total++;if(diarySeen.has(pg.id+':'+i))got++;if(condOk(p)&&!(p.lvl&&state.level<p.lvl))now++})});const el=document.getElementById('diaryCount');if(el)el.textContent='Собрано '+got+' из '+total+(now>got?' · в этой ветке '+now:'')}
 function diaryUpdateDot(){const any=Object.keys(diaryFresh).length>0;document.getElementById('diaryBtn').classList.toggle('new',any)}
-function diaryOnScene(key){diaryData().forEach(pg=>{if(!diaryUnlocked[pg.id]&&pg.at.indexOf(key)>=0){diaryUnlocked[pg.id]=true;diaryFresh[pg.id]=true}});diaryUpdateDot()}
-function diaryShow(id){const pg=diaryData().find(x=>x.id===id);if(!pg)return;diaryCurrent=id;const page=document.getElementById('diaryPage');page.textContent='';page.scrollTop=0;if(!diaryUnlocked[id]){const d=document.createElement('div');d.className='d-lock';d.textContent='🔒 Эта страница ещё закрыта.';page.appendChild(d)}else{const dt=document.createElement('div');dt.className='d-date';dt.textContent=pg.date;page.appendChild(dt);diaryParts(pg).forEach(x=>{const el=document.createElement('p');el.className='d-p';if(x.veiled){el.className+=' d-veil';el.textContent='▒▒▒▒▒▒ ▒▒▒▒▒ ▒▒▒▒▒▒▒▒ ▒▒▒▒'}else{if(x.p.t==='strike')el.className+=' d-strike';if(x.p.t==='torn')el.className+=' d-torn';el.textContent=x.p.s;diarySeen.add(pg.id+':'+x.i)}page.appendChild(el)});delete diaryFresh[id];diarySave()}diaryRenderTabs();diaryUpdateCount();diaryUpdateDot()}
+function markPageSeen(pg){let changed=false;pg.parts.forEach((p,i)=>{if(!condOk(p))return;if(p.lvl&&state.level<p.lvl)return;const k=pg.id+':'+i;if(!diarySeen.has(k)){diarySeen.add(k);changed=true}});if(changed)diarySave()}
+function diaryOnScene(key){diaryData().forEach(pg=>{if(!diaryUnlocked[pg.id]&&pg.at.indexOf(key)>=0){diaryUnlocked[pg.id]=true;diaryFresh[pg.id]=true;markPageSeen(pg)}});diaryUpdateCount();diaryUpdateDot()}
+function diaryShow(id){const pg=diaryData().find(x=>x.id===id);if(!pg)return;diaryCurrent=id;const page=document.getElementById('diaryPage');page.textContent='';page.scrollTop=0;if(!diaryUnlocked[id]){const d=document.createElement('div');d.className='d-lock';d.textContent='🔒 Эта страница ещё закрыта.';page.appendChild(d)}else{const seenIn=pg.parts.filter((p,i)=>diarySeen.has(pg.id+':'+i)).length;const dt=document.createElement('div');dt.className='d-date';dt.textContent=pg.date+' · '+seenIn+' из '+pg.parts.length;page.appendChild(dt);diaryParts(pg).forEach(x=>{const el=document.createElement('p');el.className='d-p';if(x.veiled){el.className+=' d-veil';el.textContent='▒▒▒▒▒▒ ▒▒▒▒▒ ▒▒▒▒▒▒▒▒ ▒▒▒▒'}else{if(x.p.t==='strike')el.className+=' d-strike';if(x.p.t==='torn')el.className+=' d-torn';el.textContent=x.p.s;diarySeen.add(pg.id+':'+x.i)}page.appendChild(el)});if(seenIn<pg.parts.length){const nt=document.createElement('div');nt.className='d-note';nt.textContent='Часть записей этого дня зависит от того, как он прошёл.';page.appendChild(nt)}delete diaryFresh[id];diarySave()}diaryRenderTabs();diaryUpdateCount();diaryUpdateDot()}
 function diaryRenderTabs(){const box=document.getElementById('diaryTabs');box.textContent='';diaryData().forEach(pg=>{const b=document.createElement('button');b.type='button';b.className='d-tab'+(pg.id===diaryCurrent?' on':'')+(diaryFresh[pg.id]?' fresh':'');b.dataset.id=pg.id;b.textContent=(diaryUnlocked[pg.id]?'':'🔒 ')+pg.title;box.appendChild(b)})}
 function diaryOpenUi(){const data=diaryData();let id=null;for(const pg of data){if(diaryFresh[pg.id]){id=pg.id;break}}if(!id){for(const pg of data){if(diaryUnlocked[pg.id])id=pg.id}}if(!id&&data.length)id=data[0].id;diaryOpen=true;document.getElementById('diaryOverlay').classList.add('visible');if(id)diaryShow(id);else{diaryRenderTabs();diaryUpdateCount()}}
 function diaryCloseUi(){diaryOpen=false;document.getElementById('diaryOverlay').classList.remove('visible')}
 // Свои обработчики гасят клик (stopPropagation), поэтому основной обработчик игры не срабатывает, пока дневник открыт
 document.getElementById('diaryBtn').addEventListener('click',(e)=>{e.stopPropagation();if(diaryOpen)diaryCloseUi();else diaryOpenUi()});
 document.getElementById('diaryOverlay').addEventListener('click',(e)=>{e.stopPropagation();const t=e.target;if(t.closest('#diaryClose')||t.id==='diaryOverlay'){diaryCloseUi();return}const tab=t.closest('.d-tab');if(tab)diaryShow(tab.dataset.id)});
-document.addEventListener('click',(e)=>{if(state.clickLocked){e.preventDefault();e.stopPropagation();return}const target=e.target;const actionBtn=target.closest('[data-action]');if(actionBtn){const action=actionBtn.dataset.action;if(action==='closeModal'){document.getElementById('modal').classList.remove('visible')}else if(action==='restart'){clearProgress();location.reload()}return}const resumeBtn=target.closest('[data-resume]');if(resumeBtn){const d=pendingSave;pendingSave=null;if(!applySave(d)){clearProgress();location.reload()}return}const choiceBtn=target.closest('.choice');if(choiceBtn&&choiceBtn.dataset.next&&!choiceBtn.disabled){const choices=document.querySelectorAll('.choice');choices.forEach(b=>b.disabled=true);state.waitingForClick=false;state.afterClick=null;state.clickLocked=true;saveProgress(choiceBtn.dataset.next);setTimeout(()=>{state.clickLocked=false;playScene(choiceBtn.dataset.next)},250);return}if(state.typing){state.clickLocked=true;skipTyping();setTimeout(()=>{state.clickLocked=false},100);return}if(state.waitingForClick){advanceStep()}});
+document.addEventListener('click',(e)=>{if(state.clickLocked){e.preventDefault();e.stopPropagation();return}const target=e.target;const actionBtn=target.closest('[data-action]');if(actionBtn){const action=actionBtn.dataset.action;if(action==='closeModal'){document.getElementById('modal').classList.remove('visible')}else if(action==='restart'){clearProgress();undoClear();location.reload()}else if(action==='undoNo'){document.getElementById('undoOverlay').classList.remove('visible')}else if(action==='undoYes'){document.getElementById('undoOverlay').classList.remove('visible');undoApply()}else if(action==='daysClose'){document.getElementById('daysOverlay').classList.remove('visible')}else if(action==='rewindNo'){document.getElementById('rewindOverlay').classList.remove('visible')}else if(action==='rewindYes'){document.getElementById('rewindOverlay').classList.remove('visible');doRewind()}else if(action==='restoreLine'){restoreLine()}return}
+if(target.closest('#undoBtn')){if(undoData)document.getElementById('undoOverlay').classList.add('visible');return}
+if(target.closest('#dayBadge')){openDays();return}
+if(target.closest('#skipBtn')){skipToChoices();return}
+const dayItem=target.closest('[data-day]');if(dayItem){openRewindConfirm(+dayItem.dataset.day);return}
+const resumeBtn=target.closest('[data-resume]');if(resumeBtn){const d=pendingSave;pendingSave=null;if(!applySave(d)){clearProgress();location.reload()}return}
+const choiceBtn=target.closest('.choice');if(choiceBtn&&choiceBtn.dataset.next&&!choiceBtn.disabled){const choices=document.querySelectorAll('.choice');choices.forEach(b=>b.disabled=true);state.waitingForClick=false;state.afterClick=null;state.clickLocked=true;if(choiceBtn.dataset.choice!==undefined){undoArm(state.scene,state.step,+choiceBtn.dataset.choice)}else{undoClear()}saveProgress(choiceBtn.dataset.next);setTimeout(()=>{state.clickLocked=false;playScene(choiceBtn.dataset.next)},250);return}if(state.typing){state.clickLocked=true;skipTyping();setTimeout(()=>{state.clickLocked=false},100);return}if(state.waitingForClick){advanceStep()}});
 if(window.Telegram&&window.Telegram.WebApp){window.Telegram.WebApp.ready();window.Telegram.WebApp.expand()}
 window.addEventListener('load',()=>{updateStats();diaryUpdateCount();if(getLockLeft()>0){showLock();return}
 const go=(d)=>{if(d&&d.v===SAVE_VERSION&&resumeSceneOf(d.s)){showResume(d);return}setTimeout(()=>playScene('intro'),500)};
