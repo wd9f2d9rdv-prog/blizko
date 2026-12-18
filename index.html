@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- blizko build 2026-12-18 17:01 -->
+<!-- blizko build 2026-12-18 17:06 -->
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
@@ -1105,7 +1105,9 @@ if(window.Telegram&&window.Telegram.WebApp){window.Telegram.WebApp.ready();windo
 window.addEventListener('load',()=>{updateStats();diaryUpdateCount();try{localStorage.removeItem('blizko_seen_v1')}catch(e){}if(getLockLeft()>0){showLock();return}
 const go=(d)=>{if(d&&d.v===SAVE_VERSION&&resumeSceneOf(d.s)){showResume(d);return}setTimeout(()=>playScene('intro'),500)};
 const w=tgApp();
-if(w&&w.CloudStorage){let done=false;const fin=(d)=>{if(done)return;done=true;go(pickSave(d,readLocalSave()))};const to=setTimeout(()=>fin(null),1500);try{w.CloudStorage.getItem(SAVE_KEY,(err,val)=>{clearTimeout(to);let cd=null;try{cd=val?JSON.parse(val):null}catch(e){}fin(cd)})}catch(e){clearTimeout(to);fin(null)}}else{go(readLocalSave())}
+ // 6 с, а не 1,5: после возврата с моста CloudStorage отвечает позже, иначе
+ // вместо «Сохранение · День 4» успевал начаться intro и облачный прогресс терялся.
+ if(w&&w.CloudStorage){let done=false;const fin=(d)=>{if(done)return;done=true;go(pickSave(d,readLocalSave()))};const to=setTimeout(()=>fin(null),6000);try{w.CloudStorage.getItem(SAVE_KEY,(err,val)=>{clearTimeout(to);let cd=null;try{cd=val?JSON.parse(val):null}catch(e){}fin(cd)})}catch(e){clearTimeout(to);fin(null)}}else{go(readLocalSave())}
 });
 // ==================== САМОПРОВЕРКА (?debug=1) ====================
 // Кнопка «Проверить» для автора: сцены и переходы, сохранение, Telegram, дневник, картинки.
